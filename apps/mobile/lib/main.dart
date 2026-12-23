@@ -206,45 +206,208 @@ class HomePage extends StatelessWidget {
   }
 }
 
-class ServicePage extends StatelessWidget {
+
+class ServicePage extends StatefulWidget {
   final String title;
   final IconData icon;
 
-  const ServicePage({super.key, required this.title, required this.icon});
+  const ServicePage({
+    super.key,
+    required this.title,
+    required this.icon,
+  });
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        backgroundColor: green,
-        foregroundColor: Colors.white,
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 75, color: green),
-              const SizedBox(height: 20),
-              Text('Layanan $title',
-                  style: const TextStyle(fontSize: 24,
-                      fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-              Text(
-                'Halaman pemesanan $title sedang disiapkan. '
-                'Fitur pemesanan akan kita bangun pada tahap berikutnya.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 15, color: Colors.black54),
+  State<ServicePage> createState() => _ServicePageState();
+}
+
+class _ServicePageState extends State<ServicePage> {
+  final pickupController = TextEditingController();
+  final destinationController = TextEditingController();
+  final noteController = TextEditingController();
+
+  @override
+  void dispose() {
+    pickupController.dispose();
+    destinationController.dispose();
+    noteController.dispose();
+    super.dispose();
+  }
+
+  int get estimatedPrice {
+    return widget.title == 'Mobil' ? 15000 : 10000;
+  }
+
+  void submitOrder() {
+    if (pickupController.text.trim().isEmpty ||
+        destinationController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Isi lokasi jemput dan tujuan terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ringkasan Pesanan'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Layanan: ${widget.title}'),
+            const SizedBox(height: 8),
+            Text('Jemput: ${pickupController.text}'),
+            const SizedBox(height: 8),
+            Text('Tujuan: ${destinationController.text}'),
+            const SizedBox(height: 8),
+            Text('Catatan: ${noteController.text.isEmpty ? "-" : noteController.text}'),
+            const Divider(),
+            Text(
+              'Estimasi tarif: Rp${estimatedPrice.toString()}',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: green,
               ),
-            ],
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Ini masih simulasi. Driver dan tarif sebenarnya belum terhubung.',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Kembali'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Mengerti'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget buildField(
+    String label,
+    String hint,
+    IconData icon,
+    TextEditingController controller,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: TextField(
+        controller: controller,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          prefixIcon: Icon(icon, color: green),
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Pesan ${widget.title}'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Center(
+            child: Icon(widget.icon, size: 65, color: green),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'Mau dijemput dari mana?',
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 20),
+          buildField(
+            'Lokasi penjemputan',
+            'Contoh: Padang Barat',
+            Icons.my_location,
+            pickupController,
+          ),
+          buildField(
+            'Lokasi tujuan',
+            'Masukkan alamat tujuan',
+            Icons.location_on,
+            destinationController,
+          ),
+          buildField(
+            'Catatan untuk driver',
+            'Opsional',
+            Icons.notes,
+            noteController,
+          ),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE4F3EC),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Estimasi tarif awal',
+                  style: TextStyle(color: Colors.black54),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Rp${estimatedPrice.toString()}',
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: green,
+                  ),
+                ),
+                const Text(
+                  'Tarif simulasi, belum berdasarkan jarak.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          SizedBox(
+            height: 54,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: green,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: submitOrder,
+              child: const Text(
+                'Lanjutkan Pesanan',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
+
 
 class SimplePage extends StatelessWidget {
   final String title;
