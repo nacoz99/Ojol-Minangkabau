@@ -1,6 +1,8 @@
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'supabase_config.dart';
+import 'auth_pages.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,7 +25,25 @@ class OjolMinangkabauApp extends StatelessWidget {
         colorSchemeSeed: green,
         scaffoldBackgroundColor: const Color(0xFFF7F9F8),
       ),
-      home: const MainPage(),
+      home: const AuthGate(),
+    );
+  }
+}
+
+
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<AuthState>(
+      stream: Supabase.instance.client.auth.onAuthStateChange,
+      builder: (context, snapshot) {
+        if (Supabase.instance.client.auth.currentSession != null) {
+          return const MainPage();
+        }
+        return const AuthPage();
+      },
     );
   }
 }
@@ -44,8 +64,7 @@ class _MainPageState extends State<MainPage> {
         description: 'Riwayat dan status pesanan kamu akan tampil di sini.'),
     SimplePage(title: 'Chat', icon: Icons.chat_bubble_outline,
         description: 'Percakapan dengan driver dan pelanggan.'),
-    SimplePage(title: 'Akun', icon: Icons.person_outline,
-        description: 'Pengaturan profil dan akun kamu.'),
+    AccountPage(),
   ];
 
   @override
