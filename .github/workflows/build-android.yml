@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -72,3 +72,11 @@ jobs:
           name: ojol-minangkabau-apk
           path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
+
+      - name: Publikasikan APK ke GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Ojol Minangkabau v1.0.${{ github.run_number }}
+          generate_release_notes: true
+          files: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
