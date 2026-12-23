@@ -33,6 +33,31 @@ jobs:
         working-directory: apps/mobile
         run: flutter create . --platforms=android --org id.ojolminangkabau
 
+      - name: Konfigurasi Deep Link Android
+        working-directory: apps/mobile
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+
+          intent = '''
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW"/>
+                      <category android:name="android.intent.category.DEFAULT"/>
+                      <category android:name="android.intent.category.BROWSABLE"/>
+                      <data android:scheme="ojolminangkabau" android:host="login-callback"/>
+                  </intent-filter>
+          '''
+
+          if "android:scheme=" + chr(34) + "ojolminangkabau" not in s:
+              s = s.replace("</activity>", intent + "\\n        </activity>", 1)
+              p.write_text(s)
+
+          print("Deep Link Android berhasil dikonfigurasi.")
+          PYCODE
+
       - name: Unduh dependensi
         working-directory: apps/mobile
         run: flutter pub get

@@ -59,6 +59,7 @@ class _AuthPageState extends State<AuthPage> {
             'full_name': name.text.trim(),
             'phone': phone.text.trim(),
           },
+          emailRedirectTo: 'ojolminangkabau://login-callback',
         );
 
         if (!mounted) return;
