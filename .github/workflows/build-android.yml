@@ -33,6 +33,77 @@ jobs:
         working-directory: apps/mobile
         run: flutter create . --platforms=android --org id.ojolminangkabau
 
+      - name: Konfigurasi Signing APK
+        working-directory: apps/mobile
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/ojol-minangkabau.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=ojolminangkabau
+          storeFile=ojol-minangkabau.jks
+          EOF
+
+          python3 - <<'PYCODE'
+          from pathlib import Path
+
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+
+          if "val keystoreProperties" not in s:
+              s = s.replace(
+                  "plugins {",
+                  'import java.util.Properties\n\nplugins {',
+                  1
+              )
+
+          if "val keystoreProperties" not in s:
+              marker = "}\n\nandroid {"
+              declarations = (
+                  "}\n\n"
+                  "val keystoreProperties = Properties()\n"
+                  'val keystorePropertiesFile = rootProject.file("key.properties")\n'
+                  "if (keystorePropertiesFile.exists()) {\n"
+                  "    keystoreProperties.load(keystorePropertiesFile.inputStream())\n"
+                  "}\n\nandroid {"
+              )
+              if marker not in s:
+                  raise SystemExit("Blok plugins/android tidak ditemukan.")
+              s = s.replace(marker, declarations, 1)
+
+          if 'create("release")' not in s:
+              s = s.replace(
+                  "    buildTypes {",
+                  '    signingConfigs {\n'
+                  '        create("release") {\n'
+                  '            keyAlias = keystoreProperties["keyAlias"] as String\n'
+                  '            keyPassword = keystoreProperties["keyPassword"] as String\n'
+                  '            storeFile = file(keystoreProperties["storeFile"] as String)\n'
+                  '            storePassword = keystoreProperties["storePassword"] as String\n'
+                  '        }\n'
+                  '    }\n\n'
+                  '    buildTypes {',
+                  1
+              )
+
+          s = s.replace(
+              'signingConfig = signingConfigs.getByName("debug")',
+              'signingConfig = signingConfigs.getByName("release")'
+          )
+
+          p.write_text(s)
+          print("Signing permanen dikonfigurasi.")
+          PYCODE
+
+      - name: Atur Nomor Versi
+        working-directory: apps/mobile
+        run: |
+          sed -i "s/^version:.*/version: 1.0.${{ github.run_number }}+${{ github.run_number }}/" pubspec.yaml
+
       - name: Konfigurasi Deep Link Android
         working-directory: apps/mobile
         run: |
@@ -56,6 +127,23 @@ jobs:
               p.write_text(s)
 
           print("Deep Link Android berhasil dikonfigurasi.")
+          PYCODE
+
+      - name: Izinkan Instalasi Pembaruan APK
+        working-directory: apps/mobile
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          permission = '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
+
+          if "android.permission.REQUEST_INSTALL_PACKAGES" not in s:
+              s = s.replace("<application", permission + "\\n    <application", 1)
+              p.write_text(s)
+
+          print("Izin instalasi APK berhasil dikonfigurasi.")
           PYCODE
 
       - name: Unduh dependensi

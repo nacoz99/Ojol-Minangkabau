@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'supabase_config.dart';
 import 'auth_pages.dart';
+import 'update_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -112,6 +113,11 @@ class HomePage extends StatelessWidget {
         title: const Text('OJOL MINANGKABAU',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         actions: [
+          IconButton(
+            tooltip: 'Periksa pembaruan',
+            icon: const Icon(Icons.system_update_alt),
+            onPressed: () => checkAppUpdate(context),
+          ),
           IconButton(
             onPressed: () {
               Navigator.push(context, MaterialPageRoute(
@@ -228,6 +234,124 @@ class HomePage extends StatelessWidget {
   }
 }
 
+
+
+Future<void> checkAppUpdate(BuildContext context) async {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Memeriksa pembaruan...')),
+  );
+
+  final update = await UpdateService.checkUpdate();
+
+  if (!context.mounted) return;
+
+  if (update == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Aplikasi sudah menggunakan versi terbaru.'),
+      ),
+    );
+    return;
+  }
+
+  final version = update['version']?.toString() ?? '';
+  final notes = update['notes']?.toString() ?? '';
+  final url = update['url']?.toString() ?? '';
+
+  if (url.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Link APK tidak ditemukan.')),
+    );
+    return;
+  }
+
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Pembaruan tersedia'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Versi terbaru: $version'),
+            if (notes.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(notes),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Nanti'),
+        ),
+        FilledButton(
+          onPressed: () {
+            Navigator.pop(dialogContext);
+            _downloadUpdate(context, url);
+          },
+          child: const Text('Update'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> _downloadUpdate(BuildContext context, String url) async {
+  double progress = 0;
+  bool started = false;
+
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          if (!started) {
+            started = true;
+
+            Future.microtask(() async {
+              try {
+                await UpdateService.downloadAndInstall(url, (value) {
+                  if (dialogContext.mounted) {
+                    setDialogState(() => progress = value);
+                  }
+                });
+
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext);
+                }
+              } catch (e) {
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext);
+                }
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Update gagal: $e')),
+                  );
+                }
+              }
+            });
+          }
+
+          return AlertDialog(
+            title: const Text('Mengunduh pembaruan'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LinearProgressIndicator(value: progress),
+                const SizedBox(height: 12),
+                Text('${(progress * 100).toStringAsFixed(0)}%'),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
+}
 
 class ServicePage extends StatefulWidget {
   final String title;
