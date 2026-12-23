@@ -260,7 +260,7 @@ class _ServicePageState extends State<ServicePage> {
     return widget.title == 'Mobil' ? 15000 : 10000;
   }
 
-  void submitOrder() {
+  Future<void> submitOrder() async {
     if (pickupController.text.trim().isEmpty ||
         destinationController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -271,48 +271,63 @@ class _ServicePageState extends State<ServicePage> {
       return;
     }
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ringkasan Pesanan'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Layanan: ${widget.title}'),
-            const SizedBox(height: 8),
-            Text('Jemput: ${pickupController.text}'),
-            const SizedBox(height: 8),
-            Text('Tujuan: ${destinationController.text}'),
-            const SizedBox(height: 8),
-            Text('Catatan: ${noteController.text.isEmpty ? "-" : noteController.text}'),
-            const Divider(),
-            Text(
-              'Estimasi tarif: Rp${estimatedPrice.toString()}',
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                color: green,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Ini masih simulasi. Driver dan tarif sebenarnya belum terhubung.',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Silakan login terlebih dahulu.')),
+      );
+      return;
+    }
+
+    try {
+      await client.from('orders').insert({
+        'customer_id': user.id,
+        'service_type': widget.title.toLowerCase(),
+        'pickup_address': pickupController.text.trim(),
+        'destination_address': destinationController.text.trim(),
+        'note': noteController.text.trim(),
+        'estimated_price': estimatedPrice,
+      });
+
+      if (!mounted) return;
+
+      showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Pesanan Berhasil Dibuat'),
+          content: Text(
+            'Layanan: ${widget.title}\n'
+            'Jemput: ${pickupController.text}\n'
+            'Tujuan: ${destinationController.text}\n'
+            'Estimasi tarif: Rp$estimatedPrice\n\n'
+            'Pesanan tersimpan dan menunggu driver.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                Navigator.pop(context);
+              },
+              child: const Text('Selesai'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Kembali'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Mengerti'),
-          ),
-        ],
-      ),
-    );
+      );
+    } on PostgrestException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menyimpan: ${e.message}')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Terjadi kesalahan: $e')),
+        );
+      }
+    }
   }
 
   Widget buildField(
